@@ -17,8 +17,12 @@ MEAT_FISH = {
     "scallop", "clam", "oyster", "mussel", "squid", "calamari", "crawfish", "crayfish",
     "sardine", "catfish", "haddock", "swordfish", "snapper", "mahi", "lard", "tallow",
     "suet", "oxtail", "gizzard", "jerky", "kielbasa", "bratwurst",
+    "crabmeat", "seafood", "shellfish", "hake", "chuck", "ground round",
+    "sirloin", "tenderloin", "foie gras", "frankfurter", "wiener", "hen", "sole", "flounder", "pollock",
+    "mackerel", "herring", "perch", "caviar", "pastrami", "mortadella", "pheasant",
+    "quail",
 }
-MEAT_EXCEPTION = re.compile(r"\b(?:oyster mushroom|coconut meat|bun|bread|roll)s?\b")
+MEAT_EXCEPTION = re.compile(r"\b(?:oyster mushroom|coconut meat)s?\b|\b(?:bun|bread|roll)s?$")
 PLANT_ALTERNATIVE = _compile({
     "vegan", "vegetarian", "veggie", "meatless", "imitation", "mock", "tofu", "soy",
     "seitan", "tempeh", "plant based", "coconut",
@@ -26,9 +30,9 @@ PLANT_ALTERNATIVE = _compile({
 FLAVOR = re.compile(r"\b(?:flavor|flavored|flavour|flavoured|flavoring|seasoning)\b")
 
 AMBIGUOUS = {"gelatin", "gelatine", "marshmallow", "worcestershire", "rennet",
-             "broth", "stock", "bouillon"}
+             "broth", "stock", "bouillon", "egg substitute"}
 BROTH_PLANT = _compile({"vegan", "vegetarian", "veggie", "vegetable", "mushroom",
-                        "miso", "plant based"})
+                        "miso", "plant based", "ener g"})
 
 ANIMAL_OTHER = {
     "milk", "butter", "cheese", "cream", "yogurt", "yoghurt", "egg", "honey", "whey",
@@ -41,7 +45,7 @@ DAIRY_PLANT = _compile({
     "cocoa", "shea", "coconut", "soy", "soya", "rice", "oat", "hemp", "flax", "vegan",
     "dairy free", "non dairy", "nondairy", "tartar", "plant", "hazelnut", "pecan",
     "walnut", "macadamia", "pistachio", "sesame", "butter bean", "butter lettuce",
-    "egg replacer",
+    "egg replacer", "ener g",
 })
 
 MEAT_RE = _compile(MEAT_FISH)
