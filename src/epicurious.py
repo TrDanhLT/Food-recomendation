@@ -1,5 +1,6 @@
 """Epicurious loading, cleaning, ingredient-line parsing and diet labels."""
 import re
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -20,29 +21,56 @@ UNITS = {
     "heaping", "scant", "level", "rounded", "generous",
 }
 FILLER = {"of", "a", "an"}
+EXTRA_DESCRIPTORS = {
+    "finely", "coarsely", "roughly", "thinly", "thickly", "lightly", "firmly",
+    "loosely", "packed", "grated", "peeled", "drained", "chilled", "cold",
+    "uncooked", "canned", "coarse", "fine", "softened", "melted",
+}
+TRAILING_UNITS = {"stalk", "slice", "sprig", "wedge"}
 
-# PROVISIONAL category lists: check against the categories the runner prints.
-MEAT_CATS = {"Chicken", "Beef", "Pork", "Lamb", "Turkey", "Duck", "Poultry", "Fish",
-             "Shellfish", "Bacon", "Ham", "Sausage", "Veal", "Meat", "Steak", "Salmon",
-             "Shrimp", "Crab", "Lobster", "Tuna", "Rabbit", "Game", "Seafood"}
-DAIRY_EGG_CATS = {"Dairy", "Egg", "Milk/Cream", "Cheese", "Butter", "Yogurt"}
+# Category names are matched in lower case.
+MEAT_CATS = {
+    "chicken", "beef", "pork", "lamb", "turkey", "duck", "poultry", "fish", "shellfish",
+    "bacon", "ham", "sausage", "veal", "meat", "steak", "salmon", "shrimp", "crab",
+    "lobster", "tuna", "rabbit", "game", "seafood", "ground beef", "pork tenderloin",
+    "pork chop", "beef tenderloin", "pork rib", "beef rib", "lamb chop", "ground lamb",
+    "rack of lamb", "poultry sausage", "lamb shank", "swordfish", "beef shank",
+    "meatball", "hamburger", "meatloaf",
+}
+DAIRY_EGG_CATS = {
+    "dairy", "egg", "milk/cream", "cheese", "butter", "yogurt", "sour cream",
+    "cream cheese", "goat cheese", "blue cheese", "swiss cheese", "cottage cheese",
+    "buttermilk", "egg nog", "ice cream", "macaroni and cheese",
+}
+
+
+def strip_accents(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
 
 
 def extract_name(line: str) -> str:
     """'2 stalks celery, chopped' -> 'celery'. Returns '' for headers or empty lines."""
-    t = str(line).lower().strip()
+    t = strip_accents(str(line)).lower().strip()
     if not t or t.endswith(":"):
         return ""
-    t = re.sub(r"\(.*?\)", " ", t)                       # drop (14-ounce) etc.
-    t = t.split(",")[0]                                  # drop prep text after comma
-    t = re.sub(r"\bto taste\b.*|\bfor (?:serving|garnish|dusting|brushing|greasing|frying)\b.*",
-               " ", t)
-    t = re.sub(r"[\d\u00bc-\u00be\u2150-\u215e/.\-]+", " ", t)   # numbers, fractions
-    tokens = re.findall(r"[a-z&']+", t)
-    while tokens and (tokens[0] in FILLER or tokens[0] in UNITS
-                      or tokens[0].rstrip("s") in UNITS):
-        tokens = tokens[1:]
-    return normalize_ingredient(" ".join(tokens))
+    t = re.sub(r"\(.*?\)", " ", t)                          # drop (14-ounce) etc.
+    t = re.sub(r"\bplus\b.*", " ", t)                       # '... plus 2 tablespoons'
+    t = re.sub(r"\blow[\s-]?salt\b|\bsalt[\s-]?free\b", " ", t)
+    for segment in t.split(","):                            # first segment that yields a name
+        seg = re.sub(r"\bto taste\b.*|\bfor (?:serving|garnish|dusting|brushing|greasing|frying)\b.*",
+                     " ", segment)
+        seg = re.sub(r"[\d\u2044/.\-]+", " ", seg)          # numbers, fractions, dashes
+        tokens = re.findall(r"[a-z&']+", seg)
+        while tokens and (tokens[0] in FILLER or tokens[0] in UNITS
+                          or tokens[0].rstrip("s") in UNITS):
+            tokens = tokens[1:]
+        tokens = [w for w in tokens if w not in EXTRA_DESCRIPTORS]
+        while len(tokens) > 1 and tokens[-1].rstrip("s") in TRAILING_UNITS:
+            tokens = tokens[:-1]
+        name = normalize_ingredient(" ".join(tokens))
+        if name:
+            return name
+    return ""
 
 
 def parse_ingredient_lines(lines) -> list:
@@ -88,11 +116,11 @@ def clean_epicurious(df: pd.DataFrame):
 
 
 def add_diet_labels(df: pd.DataFrame) -> pd.DataFrame:
-    """Same rules as Food.com, applied to Epicurious categories."""
+    """Same rules as Food.com, applied to Epicurious categories (case-insensitive)."""
     df = df.copy()
-    cats = df["categories"].apply(set)
-    vegan_tag = cats.apply(lambda s: "Vegan" in s)
-    veg_tag = cats.apply(lambda s: "Vegetarian" in s) | vegan_tag   # vegan implies vegetarian
+    cats = df["categories"].apply(lambda cs: {c.lower() for c in cs})
+    vegan_tag = cats.apply(lambda s: "vegan" in s)
+    veg_tag = cats.apply(lambda s: "vegetarian" in s) | vegan_tag   # vegan implies vegetarian
     meat = cats.apply(lambda s: bool(s & MEAT_CATS))
     dairy_egg = cats.apply(lambda s: bool(s & DAIRY_EGG_CATS))
 

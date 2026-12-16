@@ -16,7 +16,7 @@ for rule, n in report:
     print(f"  {rule}: {n:,}")
 
 # Categories: which provisional meat/dairy names really exist, and what else looks relevant
-counts = df["categories"].explode().value_counts()
+counts = df["categories"].explode().str.lower().value_counts()
 print("\nProvisional MEAT categories that exist:",
       {c: int(counts[c]) for c in sorted(MEAT_CATS) if c in counts})
 print("Provisional DAIRY/EGG categories that exist:",
