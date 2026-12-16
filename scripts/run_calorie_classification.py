@@ -44,7 +44,7 @@ print("class shares in train:", y_train.value_counts(normalize=True).round(3).to
 
 def numeric_block(cols):
     """log1p + standardization, fitted on the training rows only."""
-    f = lambda d: np.log1p(d[cols].to_numpy(dtype=float))
+    f = lambda d: d[cols].to_numpy(dtype=float)     # raw scale: calories are ~linear in nutrient amounts
     scaler = StandardScaler().fit(f(train))
     return scaler.transform(f(train)), scaler.transform(f(test))
 
