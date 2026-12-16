@@ -41,7 +41,7 @@ OVERRIDES = {
     "carrot": r"^Carrots, raw$",
     "sour cream": r"^Cream, sour, cultured$",
     "vanilla extract": r"^Vanilla extract$",
-    "chicken breast": r"^Chicken, broilers or fryers, breast, (?:skinless, boneless, )?meat only, raw",
+    "chicken breast": r"^Chicken, broilers? or fryers, breast,.*meat only, raw",
     "cinnamon": r"^Spices, cinnamon, ground$",
     "garlic powder": r"^Spices, garlic powder$",
     "cream cheese": r"^Cheese, cream$",
