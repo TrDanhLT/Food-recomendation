@@ -20,7 +20,10 @@ Download the datasets and place them as follows.
 
 
 
-Licences: (fill in from the Kaggle pages)
+Licences:
+- Food.com: Kaggle page states "Data files © Original Authors" (author: Shuyang Li, UCSD). Used for academic purposes only, not redistributed.
+- Epicurious: Kaggle page lists no author or licence information. Used for academic purposes only, not redistributed.
+- USDA FoodData Central: public domain (CC0), per USDA.
 
 
 
