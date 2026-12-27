@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd()
 sys.path.insert(0, str(ROOT))
 
+import altair as alt
 import joblib
 import numpy as np
 import pandas as pd
@@ -88,7 +89,7 @@ def analyze(recipe_text):
 
 
 def page_classification():
-    st.header("Food classification")
+    st.header("Food classification", anchor=False)
     st.write("Enter the ingredients of a recipe, one per line. Amounts and cooking words are ignored. "
              "The models estimate the recipe's diet and nutrition from the ingredient list alone.")
     cols = st.columns(len(EXAMPLES))
@@ -103,20 +104,32 @@ def page_classification():
         st.warning("No ingredients recognised. Write one ingredient per line.")
         return
 
-    st.subheader("Result")
+    st.subheader("Result", anchor=False)
     c1, c2, c3 = st.columns(3)
     best_diet = max(res["p_diet"], key=res["p_diet"].get)
-    c1.metric("Dietary class", best_diet, f"{res['p_diet'][best_diet]:.0%} confidence", delta_color="off")
+    c1.metric("Dietary class", best_diet.capitalize(), f"{res['p_diet'][best_diet]:.0%} confidence", delta_color="off")
     c2.metric("Vegan?", "Yes" if res["p_vegan"] >= 0.5 else "No", f"{res['p_vegan']:.0%} probability of vegan", delta_color="off")
-    c3.metric("Calorie class", res["calorie_class"], f"about {res['kcal']:.0f} kcal (rough)", delta_color="off")
+    c3.metric("Calorie class", res["calorie_class"].capitalize(), f"About {res['kcal']:.0f} kcal (rough)", delta_color="off")
 
     left, right = st.columns(2)
     with left:
         st.markdown("**Dietary class probabilities**")
-        st.bar_chart(pd.Series(res["p_diet"], name="probability"))
+        chart_df = pd.DataFrame({
+            "Dietary class": [k.capitalize() for k in res["p_diet"]],
+            "Probability": list(res["p_diet"].values()),
+        })
+        chart = (
+            alt.Chart(chart_df)
+            .mark_bar()
+            .encode(
+                x=alt.X("Dietary class:N", title=None, axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("Probability:Q", title="Probability"),
+            )
+        )
+        st.altair_chart(chart, width="stretch")
     with right:
         st.markdown("**Estimated nutrients (% of daily value, per serving)**")
-        table = pd.DataFrame({"estimate": res["nutrients"]}).round(0).astype(int)
+        table = pd.DataFrame({"Estimate": res["nutrients"]}).round(0).astype(int)
         st.dataframe(table, width="stretch")
 
     st.markdown("**Ingredients understood:** " + ", ".join(res["ingredients"]))
@@ -125,12 +138,22 @@ def page_classification():
         known = [i for i in res["ingredients"] if i in usda.index]
         if known:
             with st.expander("Reference nutrition per 100 g (USDA FoodData Central) for recognised ingredients"):
-                st.dataframe(usda.loc[known, ["usda_description", "kcal", "protein_g", "fat_g", "carb_g", "fiber_g"]],
-                             width="stretch")
+                usda_view = usda.loc[known, ["usda_description", "kcal", "protein_g", "fat_g", "carb_g", "fiber_g"]].copy()
+                usda_view.index = usda_view.index.map(str.capitalize)
+                usda_view.index.name = "Ingredient"
+                usda_view = usda_view.rename(columns={
+                    "usda_description": "USDA description",
+                    "kcal": "kcal",
+                    "protein_g": "Protein (grams)",
+                    "fat_g": "Fat (grams)",
+                    "carb_g": "Carbohydrates (grams)",
+                    "fiber_g": "Fiber (grams)",
+                })
+                st.dataframe(usda_view, width="stretch")
     with st.expander("How reliable is this?"):
         st.write("The data lists ingredients but not quantities, so the same ingredients in different amounts get "
                  "the same estimate. Diet predictions are limited by noisy labels in the source data, and the "
-                 "calorie estimate is rough. The Model Performance page has the measured errors.")
+                 "calorie estimate is rough. The Model performance page has the measured errors.")
         reg_table = read_csv(str(RESULTS / "nutrition_regression.csv"))
         if reg_table is not None:
             r = reg_table[(reg_table["model"] == "Ridge") & (reg_table["target"] == "calories")]
@@ -175,18 +198,18 @@ def filter_mask(items, diet, calorie_class, max_minutes):
     elif diet == "Non-vegetarian":
         mask &= items["diet_rule"].eq("non-vegetarian").to_numpy()
     if calorie_class != "Any":
-        mask &= items["calorie_label"].eq(calorie_class).to_numpy()
+        mask &= items["calorie_label"].eq(calorie_class.lower()).to_numpy()
     mask &= (items["minutes"] <= max_minutes).to_numpy()
     return mask
 
 
 def show_recipe(rank, row, score_label, why):
-    title = f"{rank}. {row['name']}  ({int(row['minutes'])} min, {score_label})"
+    title = f"{rank}. {row['name'].capitalize()}  ({int(row['minutes'])} min, {score_label})"
     with st.expander(title):
         st.markdown(f"*{why}*")
         a, b, c = st.columns(3)
-        a.metric("Diet (keyword rule)", row["diet_rule"])
-        b.metric("Calorie class", row["calorie_label"])
+        a.metric("Diet (keyword rule)", row["diet_rule"].capitalize())
+        b.metric("Calorie class", row["calorie_label"].capitalize())
         c.metric("Calories (kcal)", f"{row['calories']:.0f}")
         nut = pd.DataFrame({"% daily value": {NUTRIENT_LABELS[k]: row[k] for k in NUTRIENT_LABELS}}).round(0).astype(int)
         st.dataframe(nut.T, width="stretch")
@@ -199,7 +222,7 @@ def show_recipe(rank, row, score_label, why):
 
 
 def page_recommendation():
-    st.header("Recipe recommendation")
+    st.header("Recipe recommendation", anchor=False)
     bundle = need(load_model(str(REC_PATH)), "notebook 08 (the last step saves the recommender)")
     items = bundle["items"]
     st.write(f"{len(items):,} recipes available. Choose how you want to search, set your preferences, "
@@ -208,7 +231,7 @@ def page_recommendation():
     mode = st.radio("Search by", ["Ingredients I have", "Recipes I like"], horizontal=True)
     f1, f2, f3, f4 = st.columns(4)
     diet = f1.selectbox("Dietary preference", ["Any", "Vegan", "Vegetarian (includes vegan)", "Non-vegetarian"])
-    calorie_class = f2.selectbox("Calorie class", ["Any", "low", "medium", "high"])
+    calorie_class = f2.selectbox("Calorie class", ["Any", "Low", "Medium", "High"])
     max_minutes = f3.slider("Maximum cooking time (minutes)", 5, 300, 300, step=5)
     k = f4.slider("Number of results", 3, 20, 8)
     st.caption("Diet labels in this list come from an ingredient keyword rule and are an approximation. "
@@ -242,13 +265,13 @@ def page_recommendation():
         if query:
             hits = np.where(items["name"].str.lower().str.contains(query.lower(), regex=False))[0][:30]
             if len(hits):
-                choice = st.selectbox("Matches", list(hits), format_func=lambda i: items.iloc[i]["name"])
+                choice = st.selectbox("Matches", list(hits), format_func=lambda i: items.iloc[i]["name"].capitalize())
                 if st.button("Add to my liked recipes") and int(choice) not in st.session_state["liked"]:
                     st.session_state["liked"].append(int(choice))
             else:
                 st.info("No recipe with that text in its name.")
         liked = st.session_state["liked"]
-        st.write("**My liked recipes:** " + (", ".join(items.iloc[i]["name"] for i in liked) if liked else "none yet"))
+        st.write("**My liked recipes:** " + (", ".join(items.iloc[i]["name"].capitalize() for i in liked) if liked else "None yet"))
         if liked and st.button("Clear my list"):
             st.session_state["liked"] = []
             st.rerun()
@@ -265,7 +288,7 @@ def page_recommendation():
             sims = bundle["S"][liked]
             for rank, i in enumerate(top, 1):
                 col = sims[:, i].toarray().ravel()
-                why = (f"Similar to your liked recipe '{items.iloc[liked[int(col.argmax())]]['name']}' "
+                why = (f"Similar to your liked recipe '{items.iloc[liked[int(col.argmax())]]['name'].capitalize()}' "
                        "(people who liked it also liked this one)." if col.max() > 0
                        else "Combines overall popularity with how similar its ingredients are to what you liked.")
                 show_recipe(rank, items.iloc[i], f"score {score[i]:.2f}", why)
@@ -289,7 +312,7 @@ def show_figure(file_name, caption):
 
 
 def page_performance():
-    st.header("Model performance")
+    st.header("Model performance", anchor=False)
     st.write("All numbers come from held-out data, never from the data the models were trained on. "
              "Files are read from reports/results and reports/figures.")
     t1, t2, t3, t4, t5 = st.tabs(["Diet classification", "Calorie class", "Nutrition regression",
@@ -332,28 +355,28 @@ def page_performance():
 
 # ----------------------------------------------------------------------------- home
 def page_home():
-    st.title("Intelligent food classification and personalized recipe recommendation")
+    st.title("Intelligent food classification and personalized recipe recommendation", anchor=False)
     st.write("A university project for Machine Learning and Data Mining. Two machine learning tasks, one app:")
     c1, c2 = st.columns(2)
     with c1:
-        st.subheader("Classification")
+        st.subheader("Classification", anchor=False)
         st.write("Type the ingredients of a recipe. The app predicts whether it is **vegan**, its **dietary class** "
                  "(vegan, vegetarian, non-vegetarian), its **calorie class** and an estimate of its **nutrients**.")
     with c2:
-        st.subheader("Recommendation")
+        st.subheader("Recommendation", anchor=False)
         st.write("Find recipes from the **ingredients you have** or from **recipes you like**, with filters for diet, "
                  "calories and cooking time. The ranking combines popularity, ingredient similarity and what "
                  "other users liked.")
-    st.subheader("Data")
+    st.subheader("Data", anchor=False)
     st.write("Food.com recipes and ratings (main dataset), Epicurious recipes (external check of the diet "
              "classifiers) and USDA FoodData Central (reference nutrition per ingredient).")
-    st.subheader("Good to know")
+    st.subheader("Good to know", anchor=False)
     st.write("- The recipe data has no ingredient quantities, so nutrient estimates are rough.\n"
              "- Diet labels in the source data are noisy, which limits every model trained on them.\n"
-             "- On this sparse rating data, plain popularity is a strong baseline. See Model Performance for the comparison.")
+             "- On this sparse rating data, plain popularity is a strong baseline. See Model performance for the comparison.")
 
 
-PAGES = {"Home": page_home, "Food Classification": page_classification,
-         "Recipe Recommendation": page_recommendation, "Model Performance": page_performance}
+PAGES = {"Home": page_home, "Food classification": page_classification,
+         "Recipe recommendation": page_recommendation, "Model performance": page_performance}
 choice = st.sidebar.radio("Page", list(PAGES))
 PAGES[choice]()

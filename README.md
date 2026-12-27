@@ -1,9 +1,11 @@
 # Intelligent Food Classification and Personalized Recipe Recommendation
 
-University project, Machine Learning and Data Mining.
+Machine Learning and Data Mining II Project.
 
-Classifies recipes by diet (vegan / vegetarian / non-vegetarian) and calories, estimates nutrients from ingredients,
-and recommends recipes (popularity, content-based, item KNN, SVD and a hybrid). Streamlit app included.
+Recipes are classified by diet (vegan / vegetarian / non-vegetarian) and calories.
+Nutrients are estimated from ingredients of the recipe.
+The app can also recommend recipes based on many factors (popularity, content-based, item KNN, SVD and a hybrid).
+Streamlit app included.
 
 ## Setup (Windows)
     py -m venv .venv
